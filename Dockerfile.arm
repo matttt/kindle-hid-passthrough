@@ -2,9 +2,8 @@
 # Uses Nuitka with special ARM flags to handle branch range issues
 # Target: ARMv7 hard-float (armhf)
 
-# Use Alpine 3.12 which has Python 3.8 but older build without pwritev2/preadv2
-# Newer Alpine versions have Python built against newer kernel headers
-FROM arm32v7/python:3.8-alpine3.12
+# Use Alpine with musl libc - produces more portable static binaries
+FROM arm32v7/python:3.11-alpine
 
 # Install build dependencies including Rust for some Python packages
 RUN apk add --no-cache \
@@ -17,9 +16,6 @@ RUN apk add --no-cache \
     openssl-dev \
     rust \
     cargo
-
-# Upgrade pip to avoid TOML parsing bugs in old Alpine version
-RUN pip install --upgrade pip
 
 # Install Python build tools and dependencies
 RUN pip install --no-cache-dir \
@@ -46,10 +42,29 @@ COPY kindle_hid_passthrough/config.ini /build/kindle_hid_passthrough/
 ENV CFLAGS="-mword-relocations -mlong-calls -ffunction-sections -fdata-sections"
 ENV LDFLAGS="-Wl,--gc-sections"
 
+# Build syscall wrapper library for Kindle kernel compatibility
+# Kindle kernel 4.9.77 is missing pwritev2/preadv2 syscalls
+RUN cat > /build/syscall_wrapper.c << 'EOF' && \
+    gcc -shared -fPIC -o /build/libsyscall_wrapper.so /build/syscall_wrapper.c && \
+    strip /build/libsyscall_wrapper.so
+#define _GNU_SOURCE
+#include <sys/uio.h>
+#include <unistd.h>
+
+// Wrapper for preadv2 - fall back to preadv
+ssize_t preadv2(int fd, const struct iovec *iov, int iovcnt, off_t offset, int flags) {
+    return preadv(fd, iov, iovcnt, offset);
+}
+
+// Wrapper for pwritev2 - fall back to pwritev
+ssize_t pwritev2(int fd, const struct iovec *iov, int iovcnt, off_t offset, int flags) {
+    return pwritev(fd, iov, iovcnt, offset);
+}
+EOF
+
 # Build with Nuitka
 # Exclude bumble.hci from compilation - it generates too large C code
 # causing "conditional branch out of range" assembler errors on ARM
-# Alpine's musl-based Python may be more compatible with Kindle than glibc
 RUN python3 -m nuitka \
     --mode=onefile \
     --jobs=$(nproc) \
@@ -66,3 +81,4 @@ RUN python3 -m nuitka \
     kindle_hid_passthrough/main.py
 
 # Output will be at /build/kindle-hid-passthrough
+# and /build/libsyscall_wrapper.so

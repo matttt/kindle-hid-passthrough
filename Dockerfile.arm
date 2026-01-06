@@ -2,21 +2,17 @@
 # Uses Nuitka with special ARM flags to handle branch range issues
 # Target: ARMv7 hard-float (armhf)
 
-# Use Buster (glibc 2.28) for better compatibility with Kindle's glibc 2.20
-FROM arm32v7/python:3.9-slim-buster
-
-# Switch to archive repos since Buster is EOL
-RUN sed -i 's/deb.debian.org/archive.debian.org/g' /etc/apt/sources.list && \
-    sed -i 's/security.debian.org/archive.debian.org/g' /etc/apt/sources.list && \
-    sed -i '/buster-updates/d' /etc/apt/sources.list
+# Use Alpine with musl libc - produces more portable static binaries
+FROM arm32v7/python:3.11-alpine
 
 # Install build dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
+RUN apk add --no-cache \
+    build-base \
     patchelf \
     ccache \
     libffi-dev \
-    && rm -rf /var/lib/apt/lists/*
+    zlib-dev \
+    linux-headers
 
 # Install Python build tools and dependencies
 RUN pip install --no-cache-dir \
@@ -46,12 +42,14 @@ ENV LDFLAGS="-Wl,--gc-sections"
 # Build with Nuitka
 # Exclude bumble.hci from compilation - it generates too large C code
 # causing "conditional branch out of range" assembler errors on ARM
+# Use --static-libpython to avoid dynamic library loading issues
 RUN python3 -m nuitka \
     --mode=onefile \
     --jobs=$(nproc) \
     --lto=no \
     --low-memory \
     --show-progress \
+    --static-libpython=yes \
     --output-filename=kindle-hid-passthrough \
     --include-package=kindle_hid_passthrough \
     --include-data-file=kindle_hid_passthrough/config.ini=kindle_hid_passthrough/config.ini \

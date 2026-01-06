@@ -33,15 +33,22 @@ WORKDIR /build
 COPY kindle_hid_passthrough/*.py /build/kindle_hid_passthrough/
 COPY kindle_hid_passthrough/config.ini /build/kindle_hid_passthrough/
 
-# Build with PyInstaller
-# --onefile: single executable
-# Note: --strip removed - causes "missing section headers" on older glibc
+# Build with PyInstaller in onedir mode first
+# Then create a tarball for deployment
 RUN pyinstaller \
-    --onefile \
+    --onedir \
     --name kindle-hid-passthrough \
     --add-data "kindle_hid_passthrough/config.ini:kindle_hid_passthrough" \
     --hidden-import=bumble \
     --hidden-import=aiofiles \
     kindle_hid_passthrough/main.py
 
-# Output will be at /build/dist/kindle-hid-passthrough
+# Remove libraries that should use Kindle's system versions
+# to avoid glibc compatibility issues
+RUN cd /build/dist/kindle-hid-passthrough && \
+    rm -f libz.so.1 libbz2.so.1.0 libexpat.so.1 liblzma.so.5 2>/dev/null || true
+
+# Create tarball for easy deployment
+RUN cd /build/dist && tar czf kindle-hid-passthrough.tar.gz kindle-hid-passthrough/
+
+# Output will be at /build/dist/kindle-hid-passthrough.tar.gz

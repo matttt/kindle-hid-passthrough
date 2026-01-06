@@ -2,9 +2,9 @@
 # Uses Nuitka with special ARM flags to handle branch range issues
 # Target: ARMv7 hard-float (armhf)
 
-# Use Alpine with musl libc - produces more portable static binaries
-# Python 3.7 for compatibility with Kindle kernel 4.9.77 (missing pwritev2/preadv2)
-FROM arm32v7/python:3.7-alpine
+# Use Alpine 3.12 which has Python 3.8 but older build without pwritev2/preadv2
+# Newer Alpine versions have Python built against newer kernel headers
+FROM arm32v7/python:3.8-alpine3.12
 
 # Install build dependencies including Rust for some Python packages
 RUN apk add --no-cache \

@@ -3,8 +3,8 @@
 # Target: ARMv7 hard-float (armhf)
 
 # Use Alpine with musl libc - produces more portable static binaries
-# Python 3.9 for compatibility with older kernels (Kindle has 4.9.77)
-FROM arm32v7/python:3.9-alpine
+# Python 3.7 for compatibility with Kindle kernel 4.9.77 (missing pwritev2/preadv2)
+FROM arm32v7/python:3.7-alpine
 
 # Install build dependencies including Rust for some Python packages
 RUN apk add --no-cache \

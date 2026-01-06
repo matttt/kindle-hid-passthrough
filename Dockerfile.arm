@@ -44,23 +44,21 @@ ENV LDFLAGS="-Wl,--gc-sections"
 
 # Build syscall wrapper library for Kindle kernel compatibility
 # Kindle kernel 4.9.77 is missing pwritev2/preadv2 syscalls
-RUN cat > /build/syscall_wrapper.c << 'EOF' && \
+RUN printf '%s\n' \
+    '#define _GNU_SOURCE' \
+    '#include <sys/uio.h>' \
+    '#include <unistd.h>' \
+    '' \
+    'ssize_t preadv2(int fd, const struct iovec *iov, int iovcnt, off_t offset, int flags) {' \
+    '    return preadv(fd, iov, iovcnt, offset);' \
+    '}' \
+    '' \
+    'ssize_t pwritev2(int fd, const struct iovec *iov, int iovcnt, off_t offset, int flags) {' \
+    '    return pwritev(fd, iov, iovcnt, offset);' \
+    '}' \
+    > /build/syscall_wrapper.c && \
     gcc -shared -fPIC -o /build/libsyscall_wrapper.so /build/syscall_wrapper.c && \
     strip /build/libsyscall_wrapper.so
-#define _GNU_SOURCE
-#include <sys/uio.h>
-#include <unistd.h>
-
-// Wrapper for preadv2 - fall back to preadv
-ssize_t preadv2(int fd, const struct iovec *iov, int iovcnt, off_t offset, int flags) {
-    return preadv(fd, iov, iovcnt, offset);
-}
-
-// Wrapper for pwritev2 - fall back to pwritev
-ssize_t pwritev2(int fd, const struct iovec *iov, int iovcnt, off_t offset, int flags) {
-    return pwritev(fd, iov, iovcnt, offset);
-}
-EOF
 
 # Build with Nuitka
 # Exclude bumble.hci from compilation - it generates too large C code

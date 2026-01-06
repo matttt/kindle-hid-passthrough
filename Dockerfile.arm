@@ -6,6 +6,11 @@
 # compatibility with Kindle's older glibc 2.20
 FROM arm32v7/python:3.9-slim-buster
 
+# Switch to archive repos since Buster is EOL
+RUN sed -i 's/deb.debian.org/archive.debian.org/g' /etc/apt/sources.list && \
+    sed -i 's/security.debian.org/archive.debian.org/g' /etc/apt/sources.list && \
+    sed -i '/buster-updates/d' /etc/apt/sources.list
+
 # Install build dependencies
 # zlib1g-dev is required for PyInstaller bootloader compilation on ARM
 # libffi-dev is required for cffi (bumble dependency)

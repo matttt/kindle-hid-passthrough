@@ -36,9 +36,14 @@ WORKDIR /build
 COPY kindle_hid_passthrough/*.py /build/kindle_hid_passthrough/
 COPY kindle_hid_passthrough/config.ini /build/kindle_hid_passthrough/
 
+# ARM-specific compiler flags to fix branch range errors:
+# -mword-relocations: Use word-sized relocations for position-independent code
+# -mlong-calls: Generate long call sequences for distant functions
+# -ffunction-sections -fdata-sections: Enable linker garbage collection
+ENV CFLAGS="-mword-relocations -mlong-calls -ffunction-sections -fdata-sections"
+ENV LDFLAGS="-Wl,--gc-sections"
+
 # Build with Nuitka
-# ARM-specific: -mword-relocations and -mlong-calls fix branch range errors
-# Also use -ffunction-sections -fdata-sections to allow linker to remove unused code
 RUN python3 -m nuitka \
     --mode=onefile \
     --jobs=$(nproc) \
@@ -51,8 +56,6 @@ RUN python3 -m nuitka \
     --nofollow-import-to=pytest \
     --nofollow-import-to=unittest \
     --nofollow-import-to=setuptools \
-    --c-compiler-options="-mword-relocations -mlong-calls -ffunction-sections -fdata-sections" \
-    --link-options="-Wl,--gc-sections" \
     kindle_hid_passthrough/main.py
 
 # Output will be at /build/kindle-hid-passthrough

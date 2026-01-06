@@ -28,29 +28,27 @@ jobs:
             --load \
             .
 
-      - name: Extract tarball
+      - name: Extract binary
         run: |
           CONTAINER_ID=$(docker create kindle-hid-passthrough-builder)
-          docker cp "$CONTAINER_ID:/build/dist/kindle-hid-passthrough.tar.gz" ./
+          docker cp "$CONTAINER_ID:/build/kindle-hid-passthrough" ./kindle-hid-passthrough
           docker rm "$CONTAINER_ID"
-          tar xzf kindle-hid-passthrough.tar.gz
 
-      - name: Show build info
+      - name: Show binary info
         run: |
-          ls -lh kindle-hid-passthrough.tar.gz
-          ls -lh kindle-hid-passthrough/
-          file kindle-hid-passthrough/kindle-hid-passthrough
+          file kindle-hid-passthrough
+          ls -lh kindle-hid-passthrough
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: kindle-hid-passthrough-armv7
-          path: kindle-hid-passthrough.tar.gz
+          path: kindle-hid-passthrough
 
       - name: Create Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v1
         with:
-          files: kindle-hid-passthrough.tar.gz
+          files: kindle-hid-passthrough
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

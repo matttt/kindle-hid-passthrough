@@ -1,9 +1,8 @@
 # Dockerfile for building Kindle HID Passthrough ARM binary
-# Uses PyInstaller instead of Nuitka to avoid ARM branch range errors
+# Uses Nuitka with special ARM flags to handle branch range issues
 # Target: ARMv7 hard-float (armhf)
 
-# Use Buster (glibc 2.28) instead of Bullseye (glibc 2.31) for better
-# compatibility with Kindle's older glibc 2.20
+# Use Buster (glibc 2.28) for better compatibility with Kindle's glibc 2.20
 FROM arm32v7/python:3.9-slim-buster
 
 # Switch to archive repos since Buster is EOL
@@ -12,20 +11,24 @@ RUN sed -i 's/deb.debian.org/archive.debian.org/g' /etc/apt/sources.list && \
     sed -i '/buster-updates/d' /etc/apt/sources.list
 
 # Install build dependencies
-# zlib1g-dev is required for PyInstaller bootloader compilation on ARM
-# libffi-dev is required for cffi (bumble dependency)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
-    binutils \
-    zlib1g-dev \
+    patchelf \
+    ccache \
     libffi-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install PyInstaller and dependencies
+# Install Python build tools and dependencies
 RUN pip install --no-cache-dir \
-    pyinstaller \
+    nuitka \
+    ordered-set \
+    zstandard \
     bumble>=0.0.193 \
     aiofiles>=23.0.0
+
+# Enable ccache for faster C compilation
+ENV CCACHE_DIR=/ccache
+ENV PATH="/usr/lib/ccache:${PATH}"
 
 WORKDIR /build
 
@@ -33,22 +36,23 @@ WORKDIR /build
 COPY kindle_hid_passthrough/*.py /build/kindle_hid_passthrough/
 COPY kindle_hid_passthrough/config.ini /build/kindle_hid_passthrough/
 
-# Build with PyInstaller in onedir mode first
-# Then create a tarball for deployment
-RUN pyinstaller \
-    --onedir \
-    --name kindle-hid-passthrough \
-    --add-data "kindle_hid_passthrough/config.ini:kindle_hid_passthrough" \
-    --hidden-import=bumble \
-    --hidden-import=aiofiles \
+# Build with Nuitka
+# ARM-specific: -mword-relocations and -mlong-calls fix branch range errors
+# Also use -ffunction-sections -fdata-sections to allow linker to remove unused code
+RUN python3 -m nuitka \
+    --mode=onefile \
+    --jobs=$(nproc) \
+    --lto=no \
+    --low-memory \
+    --show-progress \
+    --output-filename=kindle-hid-passthrough \
+    --include-package=kindle_hid_passthrough \
+    --include-data-file=kindle_hid_passthrough/config.ini=kindle_hid_passthrough/config.ini \
+    --nofollow-import-to=pytest \
+    --nofollow-import-to=unittest \
+    --nofollow-import-to=setuptools \
+    --c-compiler-options="-mword-relocations -mlong-calls -ffunction-sections -fdata-sections" \
+    --link-options="-Wl,--gc-sections" \
     kindle_hid_passthrough/main.py
 
-# Remove libraries that should use Kindle's system versions
-# to avoid glibc compatibility issues
-RUN cd /build/dist/kindle-hid-passthrough && \
-    rm -f libz.so.1 libbz2.so.1.0 libexpat.so.1 liblzma.so.5 2>/dev/null || true
-
-# Create tarball for easy deployment
-RUN cd /build/dist && tar czf kindle-hid-passthrough.tar.gz kindle-hid-passthrough/
-
-# Output will be at /build/dist/kindle-hid-passthrough.tar.gz
+# Output will be at /build/kindle-hid-passthrough

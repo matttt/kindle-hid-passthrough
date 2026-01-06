@@ -18,6 +18,9 @@ RUN apk add --no-cache \
     rust \
     cargo
 
+# Upgrade pip to avoid TOML parsing bugs in old Alpine version
+RUN pip install --upgrade pip
+
 # Install Python build tools and dependencies
 RUN pip install --no-cache-dir \
     nuitka \

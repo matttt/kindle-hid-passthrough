@@ -5,14 +5,16 @@
 # Use Alpine with musl libc - produces more portable static binaries
 FROM arm32v7/python:3.11-alpine
 
-# Install build dependencies
+# Install build dependencies including Rust for some Python packages
 RUN apk add --no-cache \
     build-base \
     patchelf \
     ccache \
     libffi-dev \
     zlib-dev \
-    linux-headers
+    linux-headers \
+    rust \
+    cargo
 
 # Install Python build tools and dependencies
 RUN pip install --no-cache-dir \

@@ -45,14 +45,13 @@ ENV LDFLAGS="-Wl,--gc-sections"
 # Build with Nuitka
 # Exclude bumble.hci from compilation - it generates too large C code
 # causing "conditional branch out of range" assembler errors on ARM
-# Use --static-libpython to avoid dynamic library loading issues
+# Alpine's musl-based Python may be more compatible with Kindle than glibc
 RUN python3 -m nuitka \
     --mode=onefile \
     --jobs=$(nproc) \
     --lto=no \
     --low-memory \
     --show-progress \
-    --static-libpython=yes \
     --output-filename=kindle-hid-passthrough \
     --include-package=kindle_hid_passthrough \
     --include-data-file=kindle_hid_passthrough/config.ini=kindle_hid_passthrough/config.ini \

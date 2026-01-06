@@ -5,9 +5,11 @@
 FROM arm32v7/python:3.10-slim-bullseye
 
 # Install build dependencies
+# zlib1g-dev is required for PyInstaller bootloader compilation on ARM
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     binutils \
+    zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Install PyInstaller and dependencies

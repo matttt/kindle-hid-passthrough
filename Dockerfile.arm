@@ -44,6 +44,8 @@ ENV CFLAGS="-mword-relocations -mlong-calls -ffunction-sections -fdata-sections"
 ENV LDFLAGS="-Wl,--gc-sections"
 
 # Build with Nuitka
+# Exclude bumble.hci from compilation - it generates too large C code
+# causing "conditional branch out of range" assembler errors on ARM
 RUN python3 -m nuitka \
     --mode=onefile \
     --jobs=$(nproc) \
@@ -56,6 +58,7 @@ RUN python3 -m nuitka \
     --nofollow-import-to=pytest \
     --nofollow-import-to=unittest \
     --nofollow-import-to=setuptools \
+    --nofollow-import-to=bumble.hci \
     kindle_hid_passthrough/main.py
 
 # Output will be at /build/kindle-hid-passthrough

@@ -33,10 +33,10 @@ from bumble.gatt import (
 from bumble.transport import open_transport
 from bumble.core import AdvertisingData, InvalidStateError, ProtocolError
 
-from config import config
-from logging_utils import log
-from device_cache import DeviceCache
-from pairing import create_pairing_config, create_keystore
+from .config import config
+from .logging_utils import log
+from .device_cache import DeviceCache
+from .pairing import create_pairing_config, create_keystore
 
 __all__ = ['BLEHIDHost', '__version__']
 
